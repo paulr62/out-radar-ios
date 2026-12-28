@@ -1,0 +1,7 @@
+*.xcodeproj/
+build/
+.build/
+DerivedData/
+Sources/Info.plist
+*.ipa
+.DS_Store

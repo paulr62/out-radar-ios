@@ -1,0 +1,53 @@
+name: Simulator screenshots
+
+# Run by hand. Opens each tab with made-up weather on a large and a small iPhone,
+# in light and dark, and at the largest text size.
+on: workflow_dispatch
+
+jobs:
+  screenshots:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project DayOutRadar.xcodeproj -scheme DayOutRadar -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
+      - name: Take screenshots
+        run: |
+          APP=$(find build/Build/Products -maxdepth 2 -name "DayOutRadar.app" -path "*iphonesimulator*" | head -1)
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable)] | last | .identifier')
+          TYPES=$(xcrun simctl list devicetypes -j)
+          newest() { echo "$TYPES" | jq -r --arg re "$1" '[.devicetypes[] | select(.name|test($re))] | sort_by(.name|capture("(?<n>[0-9]+)").n|tonumber) | last | .identifier'; }
+          BIG=$(newest '^iPhone [0-9]+ Pro Max$'); SMALL=$(newest '^iPhone [0-9]+e$')
+          mkdir -p shots
+          shoot() { # device label appearance text-size
+            U=$(xcrun simctl create "shot-$2" "$1" "$RUNTIME")
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+            xcrun simctl ui "$U" appearance "$3"; xcrun simctl ui "$U" content_size "$4"
+            xcrun simctl status_bar "$U" override --time "9:41" --batteryLevel 100 --cellularBars 4
+            xcrun simctl install "$U" "$APP"
+            xcrun simctl launch "$U" uk.teampr.dayoutradar; sleep 40
+            xcrun simctl io "$U" screenshot "shots/$2-welcome.png"
+            for t in radar places been; do
+              xcrun simctl launch --terminate-running-process "$U" uk.teampr.dayoutradar -demo -tab $t; sleep 25
+              xcrun simctl io "$U" screenshot "shots/$2-$t.png"
+            done
+            xcrun simctl shutdown "$U"; xcrun simctl delete "$U"
+          }
+          shoot "$BIG" big-light light large
+          shoot "$BIG" big-dark dark large
+          shoot "$SMALL" small-light light large
+          shoot "$BIG" big-AX light accessibility-extra-extra-extra-large
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/
