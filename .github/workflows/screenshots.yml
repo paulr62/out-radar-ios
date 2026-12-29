@@ -28,24 +28,31 @@ jobs:
           newest() { echo "$TYPES" | jq -r --arg re "$1" '[.devicetypes[] | select(.name|test($re))] | sort_by(.name|capture("(?<n>[0-9]+)").n|tonumber) | last | .identifier'; }
           BIG=$(newest '^iPhone [0-9]+ Pro Max$'); SMALL=$(newest '^iPhone [0-9]+e$')
           mkdir -p shots
-          shoot() { # device label appearance text-size
-            U=$(xcrun simctl create "shot-$2" "$1" "$RUNTIME")
+          # The first map on a fresh simulator takes a while to appear, hence the long first wait.
+          shoot() { # device label appearance text-size views...
+            U=$(xcrun simctl create "shot-$2" "$1" "$RUNTIME"); L=$2
             xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
             xcrun simctl ui "$U" appearance "$3"; xcrun simctl ui "$U" content_size "$4"
             xcrun simctl status_bar "$U" override --time "9:41" --batteryLevel 100 --cellularBars 4
             xcrun simctl install "$U" "$APP"
-            xcrun simctl launch "$U" uk.teampr.dayoutradar; sleep 40
-            xcrun simctl io "$U" screenshot "shots/$2-welcome.png"
-            for t in radar places been; do
-              xcrun simctl launch --terminate-running-process "$U" uk.teampr.dayoutradar -demo -tab $t; sleep 25
-              xcrun simctl io "$U" screenshot "shots/$2-$t.png"
+            shift 4
+            UK=(-AppleLanguages "(en-GB)" -AppleLocale en_GB)
+            xcrun simctl launch "$U" uk.teampr.dayoutradar -demo "${UK[@]}"; sleep 100
+            for v in "$@"; do
+              case $v in
+                welcome) ARGS=();;
+                radar|places|been) ARGS=(-demo -tab $v);;
+                *) ARGS=(-demo -show $v);;
+              esac
+              xcrun simctl launch --terminate-running-process "$U" uk.teampr.dayoutradar "${ARGS[@]}" "${UK[@]}"; sleep 40
+              xcrun simctl io "$U" screenshot "shots/$L-$v.png"
             done
             xcrun simctl shutdown "$U"; xcrun simctl delete "$U"
           }
-          shoot "$BIG" big-light light large
-          shoot "$BIG" big-dark dark large
-          shoot "$SMALL" small-light light large
-          shoot "$BIG" big-AX light accessibility-extra-extra-extra-large
+          shoot "$BIG" big-light light large radar bottom going place settings been
+          shoot "$BIG" big-dark dark large radar bottom going settings
+          shoot "$SMALL" small-light light large radar going
+          shoot "$BIG" big-AX light accessibility-extra-extra-extra-large welcome radar going place
       - uses: actions/upload-artifact@v4
         if: always()
         with:

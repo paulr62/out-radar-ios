@@ -54,6 +54,7 @@ struct AerialView: View {
     private var aerial: some View {
         Map(initialPosition: .camera(camera), interactionModes: []) { }
             .mapStyle(.imagery(elevation: .realistic))
+            .mapControlVisibility(.hidden)
             .id(place.id)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
