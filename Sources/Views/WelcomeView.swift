@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WelcomeView: View {
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var findingHome = false
 
     /// A few made-up dots, just for the picture.
@@ -25,6 +26,7 @@ struct WelcomeView: View {
                         .foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
+                if textSize.isAccessibilitySize { startButton }
             }
             .padding()
             .frame(maxWidth: 560)
@@ -32,10 +34,16 @@ struct WelcomeView: View {
         }
         .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .bottom) {
-            MainButton(title: "Set where you start from", symbol: "house") { findingHome = true }
-                .frame(maxWidth: 520)
-                .padding()
+            if !textSize.isAccessibilitySize {
+                startButton
+                    .frame(maxWidth: 520)
+                    .padding()
+            }
         }
         .sheet(isPresented: $findingHome) { HomePicker() }
+    }
+
+    private var startButton: some View {
+        MainButton(title: "Set where you start from", symbol: "house") { findingHome = true }
     }
 }

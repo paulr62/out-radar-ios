@@ -53,7 +53,7 @@ private struct VisitRow: View {
                 .foregroundStyle(Color.primary)
             Text(visit.date.formatted(date: .long, time: .omitted))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.secondary)
             if visit.stars > 0 {
                 HStack(spacing: 2) {
                     ForEach(1...5, id: \.self) { n in
@@ -61,14 +61,14 @@ private struct VisitRow: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(Color("Gorse"))
+                .foregroundStyle(Color("GorseFill"))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("^[\(visit.stars) star](inflect: true)")
             } else {
                 Text("Tap to rate").font(.footnote).foregroundStyle(.tint)
             }
             if !visit.note.isEmpty {
-                Text(visit.note).font(.subheadline).foregroundStyle(.secondary)
+                Text(visit.note).font(.subheadline).foregroundStyle(Color.secondary)
             }
         }
     }

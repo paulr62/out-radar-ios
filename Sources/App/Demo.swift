@@ -2,6 +2,12 @@ import Foundation
 
 /// Made-up weather for the simulator screenshots. Only used with the -demo launch argument.
 enum Demo {
+    /// "-demo -show bottom" opens a particular view: bottom, going, place, settings or nomap.
+    static func showing(_ name: String) -> Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-demo") && args.contains(name)
+    }
+
     static var state: SavedState {
         var s = SavedState()
         s.prefs.home = Coordinate(lat: 54.597, lon: -5.930)

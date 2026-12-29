@@ -2,10 +2,11 @@ import SwiftUI
 
 struct RadarView: View {
     @Environment(AppModel.self) private var model
-    @State private var showSettings = false
+    @State private var showSettings = Demo.showing("settings")
+    @State private var path: [Place] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 16) {
                     if let trip = model.toConfirm { ConfirmCard(choice: trip) }
@@ -16,6 +17,7 @@ struct RadarView: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
+            .defaultScrollAnchor(Demo.showing("bottom") ? .bottom : .top)
             .background(Color(.systemGroupedBackground))
             .navigationTitle(model.isGoing ? "You're Going" : "This Weekend")
             .navigationDestination(for: Place.self) { PlaceDetailView(place: $0) }
@@ -27,6 +29,11 @@ struct RadarView: View {
                 }
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
+            .onAppear {
+                guard let pick = model.current else { return }
+                if Demo.showing("going"), !model.isGoing { model.choose(pick) }
+                if Demo.showing("place") { path = [pick.place] }
+            }
         }
     }
 

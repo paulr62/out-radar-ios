@@ -26,6 +26,7 @@ struct RootView: View {
                 }
             }
         }
+        .tint(Color("AccentColor"))
         .task(id: model.prefs.home) { await model.refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.refresh() } }

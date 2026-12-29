@@ -44,6 +44,14 @@ struct AerialView: View {
     }
 
     var body: some View {
+        if Demo.showing("nomap") {
+            Color.gray
+        } else {
+            aerial
+        }
+    }
+
+    private var aerial: some View {
         Map(initialPosition: .camera(camera), interactionModes: []) { }
             .mapStyle(.imagery(elevation: .realistic))
             .id(place.id)
@@ -104,7 +112,7 @@ struct StarPicker: View {
                 } label: {
                     Image(systemName: n <= stars ? "star.fill" : "star")
                         .font(.title2)
-                        .foregroundStyle(Color("Gorse"))
+                        .foregroundStyle(Color("GorseFill"))
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .buttonStyle(.plain)

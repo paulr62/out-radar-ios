@@ -39,7 +39,7 @@ struct HomePicker: View {
                             Button { save(home.coordinate, home.name) } label: {
                                 VStack(alignment: .leading) {
                                     Text(home.name).foregroundStyle(Color.primary)
-                                    Text(home.detail).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(home.detail).font(.subheadline).foregroundStyle(Color.secondary)
                                 }
                             }
                         }

@@ -1,0 +1,31 @@
+name: Diagnose Radar tab
+on: workflow_dispatch
+jobs:
+  diagnose:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: |
+          set -o pipefail
+          brew install xcodegen && xcodegen generate
+          xcodebuild -project DayOutRadar.xcodeproj -scheme DayOutRadar -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep error: build.log | sort -u; exit 1; }
+          APP=$(find build/Build/Products -maxdepth 2 -name "DayOutRadar.app" | head -1)
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable)] | last | .identifier')
+          TYPE=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name|test("^iPhone [0-9]+ Pro Max$"))] | last | .identifier')
+          U=$(xcrun simctl create d "$TYPE" "$RUNTIME"); xcrun simctl boot $U; xcrun simctl bootstatus $U -b
+          xcrun simctl install $U "$APP"; mkdir -p shots
+          xcrun simctl launch $U uk.teampr.dayoutradar -demo -show nomap; sleep 25; xcrun simctl io $U screenshot shots/nomap.png
+          P=$(xcrun simctl launch --terminate-running-process $U uk.teampr.dayoutradar -demo | awk '{print $2}')
+          sleep 20; sample $P 4 -file shots/sample.txt || echo "not running"
+          for t in 30 60 90 90; do xcrun simctl io $U screenshot shots/map-$t-$(date +%s).png; ps -p $P -o pid,%cpu,time || echo GONE; sleep $t; done
+          cp ~/Library/Logs/DiagnosticReports/DayOutRadar* shots/ 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnose
+          path: shots/

@@ -34,7 +34,7 @@ struct RadarDial: View {
                 for ring in [1.0, 0.68, 0.36] {
                     let r = radius * ring
                     let circle = Path(ellipseIn: CGRect(x: middle.x - r, y: middle.y - r, width: r * 2, height: r * 2))
-                    context.stroke(circle, with: .color(.accentColor.opacity(0.3)), lineWidth: 1.5)
+                    context.stroke(circle, with: .color(Color("AccentColor").opacity(0.3)), lineWidth: 1.5)
                 }
                 context.fill(Path(ellipseIn: CGRect(x: middle.x - 4, y: middle.y - 4, width: 8, height: 8)), with: .color(.primary))
                 for dot in dots {
@@ -42,10 +42,10 @@ struct RadarDial: View {
                     let chosen = dot.id == highlight
                     let r = chosen ? 9 : 3 + dot.weather / 100 * 4
                     let shape = Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2))
-                    let colour: Color = chosen ? Color("Gorse") : .accentColor.opacity(0.25 + dot.weather / 100 * 0.75)
+                    let colour: Color = chosen ? Color("GorseFill") : Color("AccentColor").opacity(0.25 + dot.weather / 100 * 0.75)
                     context.fill(shape, with: .color(colour))
                     if chosen {
-                        context.stroke(Path(ellipseIn: CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)), with: .color(Color("Gorse")), lineWidth: 2)
+                        context.stroke(Path(ellipseIn: CGRect(x: p.x - 14, y: p.y - 14, width: 28, height: 28)), with: .color(Color("GorseFill")), lineWidth: 2)
                     }
                 }
             }
@@ -60,7 +60,7 @@ struct RadarDial: View {
 
         var body: some View {
             Circle()
-                .fill(AngularGradient(colors: [.clear, .clear, .clear, .accentColor.opacity(0.35)], center: .center))
+                .fill(AngularGradient(colors: [.clear, .clear, .clear, Color("AccentColor").opacity(0.35)], center: .center))
                 .padding(12)
                 .rotationEffect(.degrees(turned ? 360 : 0))
                 .animation(.linear(duration: 2.4).repeatForever(autoreverses: false), value: turned)
