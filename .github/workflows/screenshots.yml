@@ -1,13 +1,21 @@
 name: Simulator screenshots
 
-# Run by hand. Opens each tab with made-up weather on a large and a small iPhone,
-# in light and dark, and at the largest text size.
+# Run by hand. Opens each screen with made-up weather on a large and a small iPhone,
+# in light and dark, and at the largest text size. Each set is its own job.
 on: workflow_dispatch
 
 jobs:
-  screenshots:
+  shots:
     runs-on: macos-15-intel
-    timeout-minutes: 90
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: big-light, device: '^iPhone [0-9]+ Pro Max$', look: light, text: large, views: 'radar bottom going place settings been' }
+          - { name: big-dark, device: '^iPhone [0-9]+ Pro Max$', look: dark, text: large, views: 'radar bottom going settings' }
+          - { name: small-light, device: '^iPhone [0-9]+e$', look: light, text: large, views: 'radar going place' }
+          - { name: big-AX, device: '^iPhone [0-9]+ Pro Max$', look: light, text: accessibility-extra-extra-extra-large, views: 'welcome radar going place' }
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -22,39 +30,35 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -20
       - name: Take screenshots
         run: |
+          # Simulator commands sometimes freeze on these machines, so each gets a time limit and three goes.
+          sim() { for n in 1 2 3; do perl -e 'alarm shift; exec @ARGV' 90 xcrun simctl "$@" && return 0; echo "retrying: $1"; sleep 5; done; return 1; }
           APP=$(find build/Build/Products -maxdepth 2 -name "DayOutRadar.app" -path "*iphonesimulator*" | head -1)
           RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .isAvailable)] | last | .identifier')
-          TYPES=$(xcrun simctl list devicetypes -j)
-          newest() { echo "$TYPES" | jq -r --arg re "$1" '[.devicetypes[] | select(.name|test($re))] | sort_by(.name|capture("(?<n>[0-9]+)").n|tonumber) | last | .identifier'; }
-          BIG=$(newest '^iPhone [0-9]+ Pro Max$'); SMALL=$(newest '^iPhone [0-9]+e$')
+          TYPE=$(xcrun simctl list devicetypes -j | jq -r --arg re '${{ matrix.device }}' '[.devicetypes[] | select(.name|test($re))] | sort_by(.name|capture("(?<n>[0-9]+)").n|tonumber) | last | .identifier')
           mkdir -p shots
-          # The first map on a fresh simulator takes a while to appear, hence the long first wait.
-          shoot() { # device label appearance text-size views...
-            U=$(xcrun simctl create "shot-$2" "$1" "$RUNTIME"); L=$2
-            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
-            xcrun simctl ui "$U" appearance "$3"; xcrun simctl ui "$U" content_size "$4"
-            xcrun simctl status_bar "$U" override --time "9:41" --batteryLevel 100 --cellularBars 4
-            xcrun simctl install "$U" "$APP"
-            shift 4
-            UK=(-AppleLanguages "(en-GB)" -AppleLocale en_GB)
-            xcrun simctl launch "$U" uk.teampr.dayoutradar -demo "${UK[@]}"; sleep 100
-            for v in "$@"; do
-              case $v in
-                welcome) ARGS=();;
-                radar|places|been) ARGS=(-demo -tab $v);;
-                *) ARGS=(-demo -show $v);;
-              esac
-              xcrun simctl launch --terminate-running-process "$U" uk.teampr.dayoutradar "${ARGS[@]}" "${UK[@]}"; sleep 40
-              xcrun simctl io "$U" screenshot "shots/$L-$v.png"
-            done
-            xcrun simctl shutdown "$U"; xcrun simctl delete "$U"
-          }
-          shoot "$BIG" big-light light large radar bottom going place settings been
-          shoot "$BIG" big-dark dark large radar bottom going settings
-          shoot "$SMALL" small-light light large radar going
-          shoot "$BIG" big-AX light accessibility-extra-extra-extra-large welcome radar going place
+          U=$(xcrun simctl create shot "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$U"; perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$U" -b | tail -1
+          sleep 20
+          sim install "$U" "$APP"
+          sim ui "$U" appearance ${{ matrix.look }} || true
+          sim ui "$U" content_size ${{ matrix.text }} || true
+          sim status_bar "$U" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
+          UK=(-AppleLanguages "(en-GB)" -AppleLocale en_GB)
+          # The first map on a fresh simulator takes a while to appear.
+          sim launch "$U" uk.teampr.dayoutradar -demo "${UK[@]}"; sleep 100
+          for v in ${{ matrix.views }}; do
+            case $v in
+              welcome) ARGS=();;
+              radar|places|been) ARGS=(-demo -tab $v);;
+              *) ARGS=(-demo -show $v);;
+            esac
+            sim launch --terminate-running-process "$U" uk.teampr.dayoutradar "${ARGS[@]}" "${UK[@]}" || true
+            sleep 40
+            sim io "$U" screenshot "shots/${{ matrix.name }}-$v.png" || true
+          done
+          ls -la shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
+          name: shots-${{ matrix.name }}
           path: shots/
